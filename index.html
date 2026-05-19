@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Expense Tracker — Pengimbas Resit AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f5f0;
+    --surface: #ffffff;
+    --surface-2: #f0ede8;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.15);
+    --text: #1a1916;
+    --text-2: #6b6860;
+    --text-3: #a8a49e;
+    --accent: #c45c2a;
+    --accent-light: #fdf0ea;
+    --info-bg: #eaf2ff;
+    --info-text: #1a56db;
+    --danger-bg: #fff1f1;
+    --danger-text: #c0392b;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+    --shadow-lg: 0 2px 8px rgba(0,0,0,0.08), 0 8px 32px rgba(0,0,0,0.08);
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .app-logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 18px;
+  }
+  .app-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .app-sub { font-size: 12px; color: var(--text-2); margin-top: 1px; }
+
+  .main { max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 1.75rem;
+  }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    box-shadow: var(--shadow);
+    transition: transform 0.15s;
+  }
+  .metric:hover { transform: translateY(-1px); }
+  .metric-label {
+    font-size: 11px; font-weight: 500;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+  .metric-value { font-size: 24px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; }
+  .metric-value.accent { color: var(--accent); }
+  .metric-value.small { font-size: 16px; }
+
+  .upload-zone {
+    position: relative;
+    border: 2px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 2.5rem 2rem;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    margin-bottom: 1.5rem;
+    background: var(--surface);
+  }
+  .upload-zone:hover, .upload-zone.drag {
+    background: var(--accent-light);
+    border-color: var(--accent);
+  }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0;
+    cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon { font-size: 40px; margin-bottom: 10px; display: block; }
+  .upload-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .upload-sub { font-size: 13px; color: var(--text-2); }
+  .upload-types { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+  .upload-type-badge {
+    font-size: 11px; font-weight: 500;
+    background: var(--surface-2); color: var(--text-2);
+    padding: 3px 10px; border-radius: 99px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .analyzing {
+    display: none; align-items: center; gap: 10px;
+    background: var(--info-bg); border-radius: var(--radius-sm);
+    padding: 12px 16px; margin-bottom: 1rem;
+    font-size: 13px; color: var(--info-text); font-weight: 500;
+  }
+  .analyzing.show { display: flex; }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid var(--info-text);
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-box {
+    display: none;
+    background: var(--danger-bg); color: var(--danger-text);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px; font-size: 13px; font-weight: 500;
+    margin-bottom: 1rem;
+  }
+  .error-box.show { display: block; }
+
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .section-title {
+    font-size: 11px; font-weight: 600;
+    color: var(--text-3);
+    text-transform: uppercase; letter-spacing: 0.07em;
+  }
+  .count-badge {
+    font-size: 11px; background: var(--surface-2);
+    color: var(--text-2); padding: 2px 8px;
+    border-radius: 99px; font-weight: 500;
+  }
+
+  .expenses-list { display: flex; flex-direction: column; gap: 8px; }
+  .expense-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px;
+    box-shadow: var(--shadow);
+    animation: slideIn 0.22s ease;
+    transition: box-shadow 0.15s;
+  }
+  .expense-item:hover { box-shadow: var(--shadow-lg); }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .cat-badge {
+    width: 42px; height: 42px;
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .expense-info { flex: 1; min-width: 0; }
+  .expense-name {
+    font-size: 14px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .expense-items {
+    font-size: 12px; color: var(--text-2);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .expense-tags { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+  .tag { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 99px; }
+  .expense-right { text-align: right; flex-shrink: 0; }
+  .expense-amount {
+    font-size: 16px; font-weight: 600;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: -0.02em;
+  }
+  .expense-date { font-size: 11px; color: var(--text-3); margin-top: 3px; }
+  .delete-btn {
+    background: none; border: none;
+    color: var(--text-3); cursor: pointer;
+    width: 30px; height: 30px;
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    transition: background 0.12s, color 0.12s;
+    flex-shrink: 0;
+  }
+  .delete-btn:hover { background: var(--danger-bg); color: var(--danger-text); }
+
+  .chart-section { margin-top: 2rem; }
+  .cat-bars { display: flex; flex-direction: column; gap: 12px; }
+  .cat-bar-row { display: flex; align-items: center; gap: 12px; }
+  .cat-bar-label {
+    font-size: 13px; color: var(--text-2);
+    width: 130px; flex-shrink: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cat-bar-track {
+    flex: 1; height: 10px;
+    background: var(--surface-2);
+    border-radius: 99px; overflow: hidden;
+  }
+  .cat-bar-fill {
+    height: 100%; border-radius: 99px;
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .cat-bar-val {
+    font-size: 12px; color: var(--text-2);
+    width: 80px; text-align: right; flex-shrink: 0;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .empty-state { text-align: center; padding: 4rem 1rem; color: var(--text-3); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; display: block; }
+  .empty-title { font-size: 15px; font-weight: 500; color: var(--text-2); margin-bottom: 6px; }
+  .empty-sub { font-size: 13px; }
+
+  .app-footer {
+    text-align: center; padding: 2rem;
+    font-size: 12px; color: var(--text-3);
+    border-top: 1px solid var(--border); margin-top: 3rem;
+  }
+
+  @media (max-width: 540px) {
+    .main { padding: 1rem; }
+    .summary-grid { grid-template-columns: 1fr 1fr; }
+    .cat-bar-label { width: 90px; }
+    .cat-bar-val { width: 60px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-logo">🧾</div>
+  <div>
+    <div class="app-title">Expense Tracker</div>
+    <div class="app-sub">Pengimbas Resit Berkuasa AI</div>
+  </div>
+</header>
+
+<main class="main">
+
+  <div class="summary-grid">
+    <div class="metric">
+      <div class="metric-label">Jumlah Perbelanjaan</div>
+      <div class="metric-value accent" id="total-amount">RM 0.00</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Transaksi</div>
+      <div class="metric-value" id="total-count">0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Kategori</div>
+      <div class="metric-value" id="total-cats">0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Kategori Terbesar</div>
+      <div class="metric-value small" id="biggest-cat">—</div>
+    </div>
+  </div>
+
+  <div class="upload-zone" id="drop-zone">
+    <input type="file" accept="image/*,.pdf" id="file-input" multiple />
+    <span class="upload-icon">📤</span>
+    <div class="upload-title">Drag &amp; drop resit di sini</div>
+    <div class="upload-sub">atau klik untuk pilih fail dari peranti anda</div>
+    <div class="upload-types">
+      <span class="upload-type-badge">JPG</span>
+      <span class="upload-type-badge">PNG</span>
+      <span class="upload-type-badge">PDF</span>
+      <span class="upload-type-badge">WEBP</span>
+    </div>
+  </div>
+
+  <div class="analyzing" id="analyzing-bar">
+    <div class="spinner"></div>
+    <span id="analyzing-text">AI sedang menganalisa resit...</span>
+  </div>
+
+  <div class="error-box" id="error-box"></div>
+
+  <div id="list-section" style="display:none;">
+    <div class="section-head">
+      <span class="section-title">Senarai Perbelanjaan</span>
+      <span class="count-badge" id="list-count">0 item</span>
+    </div>
+    <div class="expenses-list" id="expenses-list"></div>
+  </div>
+
+  <div id="chart-section" class="chart-section" style="display:none;">
+    <div class="section-head" style="margin-top:1.5rem;">
+      <span class="section-title">Breakdown Mengikut Kategori</span>
+    </div>
+    <div class="cat-bars" id="cat-bars"></div>
+  </div>
+
+  <div id="empty-state">
+    <span class="empty-icon">🧾</span>
+    <div class="empty-title">Tiada resit lagi</div>
+    <div class="empty-sub">Upload resit anda di atas untuk mula menjejak perbelanjaan</div>
+  </div>
+
+</main>
+
+<footer class="app-footer">
+  Dikuasai oleh Claude AI &middot; Expense Tracker v1.0
+</footer>
+
+<script>
+const CATEGORIES = {
+  'Makanan & Minuman':   { emoji: '🍽️', color: '#e07b54', bg: '#fdf0ea' },
+  'Runcit & Groceri':    { emoji: '🛒', color: '#3b82f6', bg: '#eaf2ff' },
+  'Pengangkutan':        { emoji: '🚗', color: '#8b5cf6', bg: '#f3f0ff' },
+  'Kesihatan & Farmasi': { emoji: '💊', color: '#10b981', bg: '#ecfdf5' },
+  'Pakaian & Fesyen':    { emoji: '👗', color: '#f59e0b', bg: '#fffbeb' },
+  'Elektrik & Utiliti':  { emoji: '💡', color: '#06b6d4', bg: '#ecfeff' },
+  'Hiburan':             { emoji: '🎬', color: '#ec4899', bg: '#fdf2f8' },
+  'Pendidikan':          { emoji: '📚', color: '#6366f1', bg: '#eef2ff' },
+  'Penjagaan Diri':      { emoji: '💄', color: '#f43f5e', bg: '#fff1f4' },
+  'Elektronik':          { emoji: '📱', color: '#14b8a6', bg: '#f0fdfa' },
+  'Lain-lain':           { emoji: '📦', color: '#94a3b8', bg: '#f8fafc' },
+};
+
+let expenses = [];
+
+const dropZone     = document.getElementById('drop-zone');
+const fileInput    = document.getElementById('file-input');
+const analyzingBar = document.getElementById('analyzing-bar');
+const analyzingText= document.getElementById('analyzing-text');
+const errorBox     = document.getElementById('error-box');
+const listSection  = document.getElementById('list-section');
+const expensesList = document.getElementById('expenses-list');
+const chartSection = document.getElementById('chart-section');
+const emptyState   = document.getElementById('empty-state');
+
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value = ''; });
+
+async function handleFiles(files) {
+  for (const file of files) await processFile(file);
+}
+
+function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload  = () => res(r.result.split(',')[1]);
+    r.onerror = () => rej(new Error('Gagal membaca fail'));
+    r.readAsDataURL(file);
+  });
+}
+
+function getMediaType(file) {
+  if (file.type) return file.type;
+  const ext = file.name.split('.').pop().toLowerCase();
+  return ext === 'pdf' ? 'application/pdf' : 'image/jpeg';
+}
+
+async function processFile(file) {
+  errorBox.classList.remove('show');
+  analyzingBar.classList.add('show');
+  analyzingText.textContent = 'Menganalisa "' + file.name + '"...';
+
+  try {
+    const base64    = await fileToBase64(file);
+    const mediaType = getMediaType(file);
+    const isImage   = mediaType.startsWith('image/');
+
+    const contentParts = [
+      isImage
+        ? { type: 'image',    source: { type: 'base64', media_type: mediaType,         data: base64 } }
+        : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
+      {
+        type: 'text',
+        text: 'Analisa resit/invois ini dan ekstrak maklumat perbelanjaan. Jawab HANYA dalam format JSON seperti berikut, tanpa teks lain atau markdown backticks:\n\n{"merchant":"Nama kedai/merchant","total":12.50,"currency":"MYR","date":"2024-01-15","category":"Salah satu daripada: Makanan & Minuman, Runcit & Groceri, Pengangkutan, Kesihatan & Farmasi, Pakaian & Fesyen, Elektrik & Utiliti, Hiburan, Pendidikan, Penjagaan Diri, Elektronik, Lain-lain","items":["item1","item2"],"notes":"Maklumat tambahan jika ada"}\n\nJika tidak nampak resit yang sah, jawab: {"error":"Tiada resit dijumpai"}\nPastikan total adalah nombor sahaja (tanpa simbol).'
+      }
+    ];
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: contentParts }]
+      })
+    });
+
+    if (!resp.ok) throw new Error('API error: ' + resp.status);
+
+    const data   = await resp.json();
+    const text   = (data.content || []).map(b => b.text || '').join('');
+    const clean  = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    if (parsed.error) { showError(parsed.error); return; }
+
+    expenses.unshift({
+      id:       Date.now() + Math.random(),
+      merchant: parsed.merchant  || 'Unknown',
+      total:    parseFloat(parsed.total) || 0,
+      currency: parsed.currency  || 'MYR',
+      date:     parsed.date      || new Date().toISOString().slice(0, 10),
+      category: parsed.category  || 'Lain-lain',
+      items:    parsed.items     || [],
+      notes:    parsed.notes     || '',
+    });
+
+    renderAll();
+
+  } catch (err) {
+    showError('Gagal menganalisa resit. Pastikan fail adalah resit yang sah dan cuba semula.');
+    console.error(err);
+  } finally {
+    analyzingBar.classList.remove('show');
+  }
+}
+
+function showError(msg) {
+  errorBox.textContent = '\u26A0\uFE0F  ' + msg;
+  errorBox.classList.add('show');
+}
+
+function deleteExpense(id) {
+  expenses = expenses.filter(e => e.id !== id);
+  renderAll();
+}
+
+function renderAll() {
+  renderSummary();
+  renderList();
+  renderChart();
+  emptyState.style.display = expenses.length ? 'none' : 'block';
+}
+
+function renderSummary() {
+  const total = expenses.reduce((s, e) => s + e.total, 0);
+  const cats  = [...new Set(expenses.map(e => e.category))];
+  const catTotals = {};
+  expenses.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + e.total; });
+  const biggest = Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0];
+
+  document.getElementById('total-amount').textContent = 'RM ' + total.toFixed(2);
+  document.getElementById('total-count').textContent  = expenses.length;
+  document.getElementById('total-cats').textContent   = cats.length;
+  document.getElementById('biggest-cat').textContent  = biggest ? biggest[0].split('&')[0].trim() : '\u2014';
+}
+
+function renderList() {
+  listSection.style.display = expenses.length ? '' : 'none';
+  document.getElementById('list-count').textContent = expenses.length + ' item';
+
+  expensesList.innerHTML = expenses.map(e => {
+    const cat     = CATEGORIES[e.category] || CATEGORIES['Lain-lain'];
+    const dateStr = e.date
+      ? new Date(e.date + 'T00:00:00').toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' })
+      : '\u2014';
+    const itemStr = e.items.slice(0, 3).join(' \u00B7 ') + (e.items.length > 3 ? '...' : '');
+    const notesSnip = e.notes ? e.notes.slice(0, 30) : '';
+
+    return '<div class="expense-item">' +
+      '<div class="cat-badge" style="background:' + cat.bg + ';">' + cat.emoji + '</div>' +
+      '<div class="expense-info">' +
+        '<div class="expense-name">' + esc(e.merchant) + '</div>' +
+        (itemStr ? '<div class="expense-items">' + esc(itemStr) + '</div>' : '') +
+        '<div class="expense-tags">' +
+          '<span class="tag" style="background:' + cat.bg + ';color:' + cat.color + ';">' + esc(e.category) + '</span>' +
+          (notesSnip ? '<span class="tag" style="background:#f7f5f0;color:#6b6860;">' + esc(notesSnip) + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="expense-right">' +
+        '<div class="expense-amount">RM ' + e.total.toFixed(2) + '</div>' +
+        '<div class="expense-date">' + dateStr + '</div>' +
+      '</div>' +
+      '<button class="delete-btn" onclick="deleteExpense(' + e.id + ')" title="Padam">\uD83D\uDDD1\uFE0F</button>' +
+    '</div>';
+  }).join('');
+}
+
+function renderChart() {
+  const catBars = document.getElementById('cat-bars');
+  chartSection.style.display = expenses.length ? '' : 'none';
+  if (!expenses.length) return;
+
+  const catTotals = {};
+  expenses.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + e.total; });
+  const sorted = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+  const max    = sorted[0]?.[1] || 1;
+
+  catBars.innerHTML = sorted.map(function(entry) {
+    const cat   = entry[0];
+    const total = entry[1];
+    const info  = CATEGORIES[cat] || CATEGORIES['Lain-lain'];
+    const pct   = (total / max * 100).toFixed(1);
+    return '<div class="cat-bar-row">' +
+      '<div class="cat-bar-label">' + info.emoji + ' ' + cat.split('&')[0].trim() + '</div>' +
+      '<div class="cat-bar-track"><div class="cat-bar-fill" style="width:' + pct + '%;background:' + info.color + ';"></div></div>' +
+      '<div class="cat-bar-val">RM ' + total.toFixed(2) + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
